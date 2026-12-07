@@ -19,6 +19,9 @@ enum class EncryptExceptionEnums(val message: String) {
     PRIVATE_KEY_SIZE_ERROR("私钥长度错误"),
     PRIVATE_KEY_SIZE_SET_ERROR("私钥长度设置错误"),
     FILE_NOT_FOUND("文件未找到"),
+    KEY_REQUIRED("当前摘要算法需要传入Key或盐值"),
+    KEY_NOT_SUPPORT("当前摘要算法不支持Key或盐值"),
+    KEY_EMPTY("Key或盐值不能为空"),
     DECRYPT_BLOCK_SIZE_EXCEED("解密块超出长度限制"),
     ENCRYPT_BLOCK_SIZE_EXCEED("加密块超出长度限制"),
 }

@@ -11,12 +11,65 @@
 ### [信息摘要工具类](./src/main/java/com/sik/sikencrypt/MessageDigestUtils.kt)
 
 ```kotlin
-//根据输入的type返回的对应的信息摘要的接口，目前有MD5、SHA256、SM3
+//根据输入的type返回对应的信息摘要接口，目前有 MD5、SHA256、SM3 三种基础算法
+//普通摘要（不需要密钥/盐值）
 fun getMode(messageDigestTypes: MessageDigestTypes): IMessageDigest
+//HMAC 摘要（需要密钥）：HMAC_MD5、HMAC_SHA256、HMAC_SM3
+fun getMode(messageDigestTypes: MessageDigestTypes, key: ByteArray): IMessageDigest
+//加盐摘要（需要盐值）：SALTED_MD5、SALTED_SHA256、SALTED_SM3
+//key 传入盐值，saltPosition 指定盐值拼接位置，默认 PREFIX（digest(salt + data)）
+fun getMode(
+    messageDigestTypes: MessageDigestTypes,
+    key: ByteArray,
+    saltPosition: MessageDigestSaltPosition = MessageDigestSaltPosition.PREFIX
+): IMessageDigest
 //获取信息摘要使用十六进制输出
 fun digestToHex(dataBytes: ByteArray): String
 //获取信息摘要使用Base64输出
 fun digestToBase64(dataBytes: ByteArray): String
+//获取信息摘要使用字节数组输出
+fun digest(dataBytes: ByteArray): ByteArray
+//获取文件的信息摘要使用十六进制输出
+fun digestFile(
+    srcFile: String,
+    outType: MessageDigestFileOutType = MessageDigestFileOutType.HEX
+): String
+```
+
+`MessageDigestTypes` 支持的摘要类型：
+
+| 摘要形态             | MD5        | SHA256        | SM3        |
+| -------------------- | ---------- | ------------- | ---------- |
+| 普通摘要             | `MD5`      | `SHA256`      | `SM3`      |
+| HMAC 摘要（需要密钥） | `HMAC_MD5` | `HMAC_SHA256` | `HMAC_SM3` |
+| 加盐摘要（需要盐值）  | `SALTED_MD5` | `SALTED_SHA256` | `SALTED_SM3` |
+
+- 普通摘要不允许传入 key，传入会抛出 `EncryptException(KEY_NOT_SUPPORT)`。
+- HMAC / 加盐摘要必须传入 key（HMAC 的密钥或加盐的盐值），为 null 或为空会分别抛出 `KEY_REQUIRED` / `KEY_EMPTY`。
+- `MessageDigestSaltPosition.PREFIX` 表示 `digest(salt + data)`（默认），`SUFFIX` 表示 `digest(data + salt)`。
+- HMAC 摘要与加盐摘要复用普通摘要的 `digestToHex` / `digestToBase64` / `digest` / `digestFile` 方法，文件摘要同样支持。
+
+```kotlin
+val data = "hello".toByteArray()
+val key = "0123456789abcdef".toByteArray()
+val salt = "sik-salt".toByteArray()
+
+// 普通 SM3
+MessageDigestUtils.getMode(MessageDigestTypes.SM3).digestToHex(data)
+// HMAC-SM3
+MessageDigestUtils.getMode(MessageDigestTypes.HMAC_SM3, key).digestToHex(data)
+// 加盐 SM3，盐值在前
+MessageDigestUtils.getMode(
+    MessageDigestTypes.SALTED_SM3,
+    salt,
+    MessageDigestSaltPosition.PREFIX
+).digestToHex(data)
+// 加盐 SM3，盐值在后
+MessageDigestUtils.getMode(
+    MessageDigestTypes.SALTED_SM3,
+    salt,
+    MessageDigestSaltPosition.SUFFIX
+).digestToHex(data)
 ```
 
 ### [加密工具类](./src/main/java/com/sik/sikencrypt/EncryptUtils.kt)
@@ -84,6 +137,10 @@ int sikencrypt_register_key(
 业务接入时应由 App 自己的 Native KeyVault 注册密钥。
 
 ### 更新日志
+- 2026-12：1.2.12 `MessageDigestTypes` 在 MD5、SHA256、SM3 基础上扩展 HMAC 摘要
+  （`HMAC_MD5`、`HMAC_SHA256`、`HMAC_SM3`）与加盐摘要
+  （`SALTED_MD5`、`SALTED_SHA256`、`SALTED_SM3`），`MessageDigestUtils.getMode`
+  支持传入密钥/盐值与盐值位置，并补充信息摘要单元测试。
 - 2026-11：1.2.11 修复 Native session 关闭竞态，未知或已关闭句柄改为抛出异常，
   并补充并发关闭与连续生命周期内存测试。
 - 2025-06：整理文档格式并补充说明。
